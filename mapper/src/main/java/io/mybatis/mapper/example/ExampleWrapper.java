@@ -19,6 +19,7 @@ package io.mybatis.mapper.example;
 import io.mybatis.common.util.Assert;
 import io.mybatis.mapper.BaseMapper;
 import io.mybatis.mapper.fn.Fn;
+import org.apache.ibatis.cursor.Cursor;
 import org.apache.ibatis.exceptions.TooManyResultsException;
 import org.apache.ibatis.session.RowBounds;
 
@@ -265,7 +266,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param fn 字段对应的 get 方法引用
    */
   public ExampleWrapper<T, I> isNull(Fn<T, Object> fn) {
-    this.current.addCriterion(fn.toColumn() + " IS NULL");
+    this.current.andIsNull(fn);
     return this;
   }
 
@@ -285,7 +286,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param fn 字段对应的 get 方法引用
    */
   public ExampleWrapper<T, I> isNotNull(Fn<T, Object> fn) {
-    this.current.addCriterion(fn.toColumn() + " IS NOT NULL");
+    this.current.andIsNotNull(fn);
     return this;
   }
 
@@ -318,7 +319,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param value 值
    */
   public ExampleWrapper<T, I> eq(Fn<T, Object> fn, Object value) {
-    this.current.addCriterion(fn.toColumn() + " =", value);
+    this.current.andEqualTo(fn, value);
     return this;
   }
 
@@ -351,7 +352,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param value 值
    */
   public ExampleWrapper<T, I> ne(Fn<T, Object> fn, Object value) {
-    this.current.addCriterion(fn.toColumn() + " <>", value);
+    this.current.andNotEqualTo(fn, value);
     return this;
   }
 
@@ -384,7 +385,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param value 值
    */
   public ExampleWrapper<T, I> gt(Fn<T, Object> fn, Object value) {
-    this.current.addCriterion(fn.toColumn() + " >", value);
+    this.current.andGreaterThan(fn, value);
     return this;
   }
 
@@ -417,7 +418,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param value 值
    */
   public ExampleWrapper<T, I> ge(Fn<T, Object> fn, Object value) {
-    this.current.addCriterion(fn.toColumn() + " >=", value);
+    this.current.andGreaterThanOrEqualTo(fn, value);
     return this;
   }
 
@@ -449,7 +450,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param value 值
    */
   public ExampleWrapper<T, I> lt(Fn<T, Object> fn, Object value) {
-    this.current.addCriterion(fn.toColumn() + " <", value);
+    this.current.andLessThan(fn, value);
     return this;
   }
 
@@ -482,7 +483,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param value 值
    */
   public ExampleWrapper<T, I> le(Fn<T, Object> fn, Object value) {
-    this.current.addCriterion(fn.toColumn() + " <=", value);
+    this.current.andLessThanOrEqualTo(fn, value);
     return this;
   }
 
@@ -518,7 +519,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    */
   @SuppressWarnings("rawtypes")
   public ExampleWrapper<T, I> in(Fn<T, Object> fn, Iterable values) {
-    this.current.addCriterion(fn.toColumn() + " IN", values);
+    this.current.andIn(fn, values);
     return this;
   }
 
@@ -554,7 +555,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    */
   @SuppressWarnings("rawtypes")
   public ExampleWrapper<T, I> notIn(Fn<T, Object> fn, Iterable values) {
-    this.current.addCriterion(fn.toColumn() + " NOT IN", values);
+    this.current.andNotIn(fn, values);
     return this;
   }
 
@@ -590,7 +591,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param value2 值2
    */
   public ExampleWrapper<T, I> between(Fn<T, Object> fn, Object value1, Object value2) {
-    this.current.addCriterion(fn.toColumn() + " BETWEEN", value1, value2);
+    this.current.andBetween(fn, value1, value2);
     return this;
   }
 
@@ -626,7 +627,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param value2 值2
    */
   public ExampleWrapper<T, I> notBetween(Fn<T, Object> fn, Object value1, Object value2) {
-    this.current.addCriterion(fn.toColumn() + " NOT BETWEEN", value1, value2);
+    this.current.andNotBetween(fn, value1, value2);
     return this;
   }
 
@@ -736,7 +737,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param fn           字段对应的 get 方法引用
    * @param value        值，需要指定 '%'(多个), '_'(单个) 模糊匹配
    */
-  public ExampleWrapper<T, I> like(boolean useCondition, Fn<T, Object> fn, String value) {
+  public ExampleWrapper<T, I> like(boolean useCondition, Fn<T, Object> fn, Object value) {
     return useCondition ? like(fn, value) : this;
   }
 
@@ -747,7 +748,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param fn           字段对应的 get 方法引用
    * @param supplier     值构造函数，需要指定 '%'(多个), '_'(单个) 模糊匹配
    */
-  public ExampleWrapper<T, I> like(boolean useCondition, Fn<T, Object> fn, Supplier<String> supplier) {
+  public ExampleWrapper<T, I> like(boolean useCondition, Fn<T, Object> fn, Supplier<Object> supplier) {
     return useCondition ? like(fn, supplier.get()) : this;
   }
 
@@ -757,8 +758,8 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param fn    字段对应的 get 方法引用
    * @param value 值，需要指定 '%'(多个), '_'(单个) 模糊匹配
    */
-  public ExampleWrapper<T, I> like(Fn<T, Object> fn, String value) {
-    this.current.addCriterion(fn.toColumn() + "  LIKE", value);
+  public ExampleWrapper<T, I> like(Fn<T, Object> fn, Object value) {
+    this.current.andLike(fn, value);
     return this;
   }
 
@@ -769,7 +770,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param fn           字段对应的 get 方法引用
    * @param value        值，需要指定 % 模糊匹配
    */
-  public ExampleWrapper<T, I> notLike(boolean useCondition, Fn<T, Object> fn, String value) {
+  public ExampleWrapper<T, I> notLike(boolean useCondition, Fn<T, Object> fn, Object value) {
     return useCondition ? notLike(fn, value) : this;
   }
 
@@ -780,7 +781,7 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param fn           字段对应的 get 方法引用
    * @param supplier     值构造函数，需要指定 % 模糊匹配
    */
-  public ExampleWrapper<T, I> notLike(boolean useCondition, Fn<T, Object> fn, Supplier<String> supplier) {
+  public ExampleWrapper<T, I> notLike(boolean useCondition, Fn<T, Object> fn, Supplier<Object> supplier) {
     return useCondition ? notLike(fn, supplier.get()) : this;
   }
 
@@ -790,8 +791,8 @@ public class ExampleWrapper<T, I extends Serializable> {
    * @param fn    字段对应的 get 方法引用
    * @param value 值，需要指定 % 模糊匹配
    */
-  public ExampleWrapper<T, I> notLike(Fn<T, Object> fn, String value) {
-    this.current.addCriterion(fn.toColumn() + "  NOT LIKE", value);
+  public ExampleWrapper<T, I> notLike(Fn<T, Object> fn, Object value) {
+    this.current.andNotLike(fn, value);
     return this;
   }
 
@@ -899,6 +900,18 @@ public class ExampleWrapper<T, I extends Serializable> {
    */
   public List<T> list() {
     return baseMapper.selectByExample(example);
+  }
+
+  public List<T> page(int pageNum, int pageSize) {
+    return baseMapper.selectByExample(example, new RowBounds((pageNum - 1) * pageSize, pageSize));
+  }
+
+  public List<T> offset(int offset, int limit) {
+    return baseMapper.selectByExample(example, new RowBounds(offset, limit));
+  }
+
+  public Cursor<T> cursor() {
+    return baseMapper.selectCursorByExample(example);
   }
 
   /**

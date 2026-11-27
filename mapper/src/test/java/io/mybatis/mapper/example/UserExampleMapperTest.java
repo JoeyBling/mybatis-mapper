@@ -16,6 +16,7 @@
 
 package io.mybatis.mapper.example;
 
+import io.mybatis.common.util.Utils;
 import io.mybatis.mapper.BaseMapperTest;
 import io.mybatis.mapper.UserMapper;
 import io.mybatis.mapper.model.User;
@@ -27,6 +28,7 @@ import org.junit.Test;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 public class UserExampleMapperTest extends BaseMapperTest {
@@ -282,6 +284,43 @@ public class UserExampleMapperTest extends BaseMapperTest {
       sqlSession.close();
     }
   }
+
+  @Test
+  public void testExampleUseCondition() {
+    try (SqlSession sqlSession = getSqlSession()) {
+      ExampleMapper<User, Example<User>> exampleMapper = sqlSession.getMapper(UserMapper.class);
+      Example<User> example = new Example<>();
+
+      User user = new User();
+      user.setUserName("殷%");
+
+      example.createCriteria()
+          .andNotEqualTo(Objects.nonNull(user.getId()), User::getId, user.getId())
+          .andLike(Utils.isNotBlank(user.getUserName()), User::getUserName, user.getUserName())
+          .andEqualTo(Utils.isNotBlank(user.getSex()), User::getSex, user.getSex());
+      Assert.assertEquals(5, exampleMapper.countByExample(example));
+    }
+  }
+
+  @Test
+  public void testExampleUseSelective() {
+    try (SqlSession sqlSession = getSqlSession()) {
+      ExampleMapper<User, Example<User>> exampleMapper = sqlSession.getMapper(UserMapper.class);
+      Example<User> example = new Example<>();
+
+      User user = new User();
+      user.setUserName("殷%");
+      user.setSex("女");
+
+      example.createCriteriaSelective()
+          .andLike(User::getUserName, user.getUserName())
+          .andEqualTo(User::getId, user.getId())
+          .andNotEqualTo(User::getSex, user.getSex());
+
+      Assert.assertEquals(3, exampleMapper.countByExample(example));
+    }
+  }
+
 
 }
 

@@ -144,6 +144,17 @@ public class UserMapper2Test extends BaseMapperTest {
   public void testExampleWrapper() {
     try (SqlSession sqlSession = getSqlSession()) {
       UserMapper2 mapper = sqlSession.getMapper(UserMapper2.class);
+      Example<User> example = new Example<>();
+      example.createCriteria().andEqualTo(User::getSex, "男").andOr(
+          example.orPart().andLike(User::getUserName, "杨%"),
+          example.orPart().le(User::getId, 10));
+      List<User> users1 = mapper.selectByExample(example);
+
+      List<User> list = mapper.wrapper().eq(User::getSex, "男")
+          .or(
+              c -> c.startsWith(User::getUserName, "杨"),
+              c -> c.le(User::getId, 10)).list();
+
       //查询 "sex=男 or name like '杨%' 的数量
       long count = mapper.wrapper().eq(User::getSex, "男")
           .or(
@@ -166,7 +177,7 @@ public class UserMapper2Test extends BaseMapperTest {
           .gt(User::getId, 1L)
           .le(User::getId, 16L)
           .eq(User::getSex, "女").list();
-
+      Assert.assertEquals(44, users.size());
       //构建的wrapper可以多次使用
       //查询条件为 id > 50 or id <= 5 or sex = '女'
       ExampleWrapper<User, Long> wrapper = mapper.wrapper()
@@ -178,6 +189,13 @@ public class UserMapper2Test extends BaseMapperTest {
       //使用当前条件获取前5条数据
       users = wrapper.top(5);
       Assert.assertEquals(5, users.size());
+
+      users = wrapper.page(2, 2);
+      Assert.assertEquals(2, users.size());
+
+      users = wrapper.offset(2, 3);
+      Assert.assertEquals(3, users.size());
+
       //追加条件后查询数量
       count = wrapper.select(User::getSex).distinct().count();
       Assert.assertEquals(2, count);

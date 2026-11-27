@@ -16,9 +16,11 @@
 
 package io.mybatis.mapper.example;
 
+import io.mybatis.common.util.Utils;
 import io.mybatis.mapper.fn.Fn;
 import io.mybatis.provider.EntityColumn;
 import io.mybatis.provider.EntityTable;
+import org.apache.ibatis.type.TypeHandler;
 
 import java.util.*;
 import java.util.function.Supplier;
@@ -111,6 +113,19 @@ public class Example<T> {
   public Criteria<T> createCriteria() {
     Criteria<T> criteria = createCriteriaInternal();
     if (oredCriteria.size() == 0) {
+      oredCriteria.add(criteria);
+    }
+    return criteria;
+  }
+
+  /**
+   * 创建一组条件，第一次调用时添加到默认条件中
+   *
+   * @return 条件
+   */
+  public Criteria<T> createCriteriaSelective() {
+    Criteria<T> criteria = new Criteria<>(true);
+    if (oredCriteria.isEmpty()) {
       oredCriteria.add(criteria);
     }
     return criteria;
@@ -460,7 +475,8 @@ public class Example<T> {
    * @param value 值
    */
   public Example<T> set(Fn<T, Object> fn, Object value) {
-    this.setValues.add(new Criterion(fn.toColumn(), value));
+    EntityColumn column = fn.toEntityColumn();
+    this.setValues.add(new Criterion(column.column(), value, column));
     return this;
   }
 
@@ -480,14 +496,39 @@ public class Example<T> {
 
   protected static abstract class GeneratedCriteria<T> {
     protected List<Criterion> criteria;
+    private   boolean         useSelective = false;
 
     protected GeneratedCriteria() {
       super();
       this.criteria = new ArrayList<>();
     }
 
+    protected GeneratedCriteria(boolean useSelective) {
+      super();
+      this.criteria = new ArrayList<>();
+      this.useSelective = useSelective;
+    }
+
     private String column(Fn<T, Object> fn) {
       return fn.toColumn();
+    }
+
+    private Class<? extends TypeHandler> typehandler(Fn<T, Object> fn) {
+      return fn.toEntityColumn().typeHandler();
+    }
+
+    /**
+     * 是否使用该条件
+     * <br/>
+     * 如果 useSelective=false 则不开启条件值判空，使用该条件
+     * <br/>
+     * 如果 useSelective=true 且 条件值不为空，使用该条件
+     *
+     * @param obj 条件值
+     * @return 是否使用
+     */
+    private boolean useCriterion(Object obj) {
+      return !useSelective || !Utils.isEmpty(obj);
     }
 
     protected void addCriterion(String condition) {
@@ -504,6 +545,13 @@ public class Example<T> {
       criteria.add(new Criterion(condition, value));
     }
 
+    protected void addCriterion(String condition, Object value, EntityColumn column) {
+      if (value == null) {
+        throw new RuntimeException("Value for " + condition + " cannot be null");
+      }
+      criteria.add(new Criterion(condition, value, column));
+    }
+
     protected void addCriterion(String condition, Object value1, Object value2) {
       if (value1 == null || value2 == null) {
         throw new RuntimeException("Between values for " + condition + " cannot be null");
@@ -511,9 +559,24 @@ public class Example<T> {
       criteria.add(new Criterion(condition, value1, value2));
     }
 
+    protected void addCriterion(String condition, Object value1, Object value2, EntityColumn column) {
+      if (value1 == null || value2 == null) {
+        throw new RuntimeException("Between values for " + condition + " cannot be null");
+      }
+      criteria.add(new Criterion(condition, value1, value2, column));
+    }
+
+    public Criteria<T> andIsNull(boolean useCondition, Fn<T, Object> fn) {
+      return useCondition ? andIsNull(fn) : (Criteria<T>) this;
+    }
+
     public Criteria<T> andIsNull(Fn<T, Object> fn) {
       addCriterion(column(fn) + " IS NULL");
       return (Criteria<T>) this;
+    }
+
+    public Criteria<T> andIsNotNull(boolean useCondition, Fn<T, Object> fn) {
+      return useCondition ? andIsNotNull(fn) : (Criteria<T>) this;
     }
 
     public Criteria<T> andIsNotNull(Fn<T, Object> fn) {
@@ -521,65 +584,137 @@ public class Example<T> {
       return (Criteria<T>) this;
     }
 
+    public Criteria<T> andEqualTo(boolean useCondition, Fn<T, Object> fn, Object value) {
+      return useCondition ? andEqualTo(fn, value) : (Criteria<T>) this;
+    }
+
     public Criteria<T> andEqualTo(Fn<T, Object> fn, Object value) {
-      addCriterion(column(fn) + " =", value);
+      if (useCriterion(value)) {
+        addCriterion(column(fn) + " =", value, fn.toEntityColumn());
+      }
       return (Criteria<T>) this;
+    }
+
+    public Criteria<T> andNotEqualTo(boolean useCondition, Fn<T, Object> fn, Object value) {
+      return useCondition ? andNotEqualTo(fn, value) : (Criteria<T>) this;
     }
 
     public Criteria<T> andNotEqualTo(Fn<T, Object> fn, Object value) {
-      addCriterion(column(fn) + " <>", value);
+      if (useCriterion(value)) {
+        addCriterion(column(fn) + " <>", value, fn.toEntityColumn());
+      }
       return (Criteria<T>) this;
+    }
+
+    public Criteria<T> andGreaterThan(boolean useCondition, Fn<T, Object> fn, Object value) {
+      return useCondition ? andGreaterThan(fn, value) : (Criteria<T>) this;
     }
 
     public Criteria<T> andGreaterThan(Fn<T, Object> fn, Object value) {
-      addCriterion(column(fn) + " >", value);
+      if (useCriterion(value)) {
+        addCriterion(column(fn) + " >", value, fn.toEntityColumn());
+      }
       return (Criteria<T>) this;
+    }
+
+    public Criteria<T> andGreaterThanOrEqualTo(boolean useCondition, Fn<T, Object> fn, Object value) {
+      return useCondition ? andGreaterThanOrEqualTo(fn, value) : (Criteria<T>) this;
     }
 
     public Criteria<T> andGreaterThanOrEqualTo(Fn<T, Object> fn, Object value) {
-      addCriterion(column(fn) + " >=", value);
+      if (useCriterion(value)) {
+        addCriterion(column(fn) + " >=", value, fn.toEntityColumn());
+      }
       return (Criteria<T>) this;
+    }
+
+    public Criteria<T> andLessThan(boolean useCondition, Fn<T, Object> fn, Object value) {
+      return useCondition ? andLessThan(fn, value) : (Criteria<T>) this;
     }
 
     public Criteria<T> andLessThan(Fn<T, Object> fn, Object value) {
-      addCriterion(column(fn) + " <", value);
+      if (useCriterion(value)) {
+        addCriterion(column(fn) + " <", value, fn.toEntityColumn());
+      }
       return (Criteria<T>) this;
     }
 
+    public Criteria<T> andLessThanOrEqualTo(boolean useCondition, Fn<T, Object> fn, Object value) {
+      return useCondition ? andLessThanOrEqualTo(fn, value) : (Criteria<T>) this;
+    }
+
     public Criteria<T> andLessThanOrEqualTo(Fn<T, Object> fn, Object value) {
-      addCriterion(column(fn) + " <=", value);
+      if (useCriterion(value)) {
+        addCriterion(column(fn) + " <=", value, fn.toEntityColumn());
+      }
       return (Criteria<T>) this;
+    }
+
+    public Criteria<T> andIn(boolean useCondition, Fn<T, Object> fn, Iterable values) {
+      return useCondition ? andIn(fn, values) : (Criteria<T>) this;
     }
 
     @SuppressWarnings("rawtypes")
     public Criteria<T> andIn(Fn<T, Object> fn, Iterable values) {
-      addCriterion(column(fn) + " IN", values);
+      if (useCriterion(values)) {
+        addCriterion(column(fn) + " IN", values, fn.toEntityColumn());
+      }
       return (Criteria<T>) this;
+    }
+
+    public Criteria<T> andNotIn(boolean useCondition, Fn<T, Object> fn, Iterable values) {
+      return useCondition ? andNotIn(fn, values) : (Criteria<T>) this;
     }
 
     @SuppressWarnings("rawtypes")
     public Criteria<T> andNotIn(Fn<T, Object> fn, Iterable values) {
-      addCriterion(column(fn) + " NOT IN", values);
+      if (useCriterion(values)) {
+        addCriterion(column(fn) + " NOT IN", values, fn.toEntityColumn());
+      }
       return (Criteria<T>) this;
+    }
+
+    public Criteria<T> andBetween(boolean useCondition, Fn<T, Object> fn, Object value1, Object value2) {
+      return useCondition ? andBetween(fn, value1, value2) : (Criteria<T>) this;
     }
 
     public Criteria<T> andBetween(Fn<T, Object> fn, Object value1, Object value2) {
-      addCriterion(column(fn) + " BETWEEN", value1, value2);
+      if (useCriterion(value1) && useCriterion(value2)) {
+        addCriterion(column(fn) + " BETWEEN", value1, value2, fn.toEntityColumn());
+      }
       return (Criteria<T>) this;
+    }
+
+    public Criteria<T> andNotBetween(boolean useCondition, Fn<T, Object> fn, Object value1, Object value2) {
+      return useCondition ? andNotBetween(fn, value1, value2) : (Criteria<T>) this;
     }
 
     public Criteria<T> andNotBetween(Fn<T, Object> fn, Object value1, Object value2) {
-      addCriterion(column(fn) + " NOT BETWEEN", value1, value2);
+      if (useCriterion(value1) && useCriterion(value2)) {
+        addCriterion(column(fn) + " NOT BETWEEN", value1, value2, fn.toEntityColumn());
+      }
       return (Criteria<T>) this;
     }
 
-    public Criteria<T> andLike(Fn<T, Object> fn, String value) {
-      addCriterion(column(fn) + "  LIKE", value);
+    public Criteria<T> andLike(boolean useCondition, Fn<T, Object> fn, Object value) {
+      return useCondition ? andLike(fn, value) : (Criteria<T>) this;
+    }
+
+    public Criteria<T> andLike(Fn<T, Object> fn, Object value) {
+      if (useCriterion(value)) {
+        addCriterion(column(fn) + "  LIKE", value, fn.toEntityColumn());
+      }
       return (Criteria<T>) this;
     }
 
-    public Criteria<T> andNotLike(Fn<T, Object> fn, String value) {
-      addCriterion(column(fn) + "  NOT LIKE", value);
+    public Criteria<T> andNotLike(boolean useCondition, Fn<T, Object> fn, Object value) {
+      return useCondition ? andNotLike(fn, value) : (Criteria<T>) this;
+    }
+
+    public Criteria<T> andNotLike(Fn<T, Object> fn, Object value) {
+      if (useCriterion(value)) {
+        addCriterion(column(fn) + "  NOT LIKE", value, fn.toEntityColumn());
+      }
       return (Criteria<T>) this;
     }
 
@@ -598,6 +733,10 @@ public class Example<T> {
       return (Criteria<T>) this;
     }
 
+    public Criteria<T> andCondition(boolean useCondition, String condition) {
+      return useCondition ? andCondition(condition) : (Criteria<T>) this;
+    }
+
     /**
      * 手写条件
      *
@@ -606,6 +745,10 @@ public class Example<T> {
     public Criteria<T> andCondition(String condition) {
       addCriterion(condition);
       return (Criteria<T>) this;
+    }
+
+    public Criteria<T> andCondition(boolean useCondition, String condition, Object value) {
+      return useCondition ? andCondition(condition, value) : (Criteria<T>) this;
     }
 
     /**
@@ -634,6 +777,11 @@ public class Example<T> {
     protected Criteria() {
       super();
     }
+
+    protected Criteria(boolean useSelective) {
+      super(useSelective);
+    }
+
   }
 
   public static class OrCriteria<T> extends Criteria<T> {
@@ -729,13 +877,13 @@ public class Example<T> {
     }
 
     @Override
-    public OrCriteria<T> andLike(Fn<T, Object> fn, String value) {
+    public OrCriteria<T> andLike(Fn<T, Object> fn, Object value) {
       super.andLike(fn, value);
       return this;
     }
 
     @Override
-    public OrCriteria<T> andNotLike(Fn<T, Object> fn, String value) {
+    public OrCriteria<T> andNotLike(Fn<T, Object> fn, Object value) {
       super.andNotLike(fn, value);
       return this;
     }
@@ -1183,6 +1331,10 @@ public class Example<T> {
 
     private Object secondValue;
 
+    private String javaType;
+
+    private String typeHandler;
+
     private boolean noValue;
 
     private boolean singleValue;
@@ -1203,10 +1355,19 @@ public class Example<T> {
       this.noValue = true;
     }
 
-    protected Criterion(String condition, Object value, String typeHandler) {
+    protected Criterion(String condition, Object value, EntityColumn column) {
       super();
       this.condition = condition;
       this.value = value;
+      if (column != null) {
+        Class<?> javaTypeClass = column.javaType();
+        if (javaTypeClass != null) {
+          this.javaType = javaTypeClass.getName();
+        }
+        if (column.typeHandler() != null) {
+          this.typeHandler = column.typeHandler().getName();
+        }
+      }
       if (value instanceof Collection<?>) {
         if (condition != null) {
           this.listValue = true;
@@ -1218,16 +1379,37 @@ public class Example<T> {
       }
     }
 
-    protected Criterion(String condition, Object value, Object secondValue, String typeHandler) {
+    protected Criterion(String condition, Object value, Object secondValue, EntityColumn column) {
       super();
       this.condition = condition;
       this.value = value;
       this.secondValue = secondValue;
+      if (column != null) {
+        Class<?> javaTypeClass = column.javaType();
+        if (javaTypeClass != null) {
+          this.javaType = javaTypeClass.getName();
+        }
+        if (column.typeHandler() != null) {
+          this.typeHandler = column.typeHandler().getName();
+        }
+      }
       this.betweenValue = true;
     }
 
     protected Criterion(String condition, Object value, Object secondValue) {
       this(condition, value, secondValue, null);
+    }
+
+    public String variables(String field) {
+      StringBuilder variables = new StringBuilder();
+      variables.append("#{").append(field);
+      if (javaType != null && !javaType.isEmpty()) {
+        variables.append(",javaType=").append(javaType);
+      }
+      if (typeHandler != null && !typeHandler.isEmpty()) {
+        variables.append(",typeHandler=").append(typeHandler);
+      }
+      return variables.append("}").toString();
     }
 
     public String getCondition() {

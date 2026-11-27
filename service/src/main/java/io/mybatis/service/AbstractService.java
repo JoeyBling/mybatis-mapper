@@ -85,6 +85,13 @@ public abstract class AbstractService<T, I extends Serializable, M extends BaseM
   }
 
   @Override
+  public T update(T entity, Fn<T, Object>... updateFields) {
+    Assert.isTrue(baseMapper.updateForFieldListByPrimaryKey(
+        entity, Fn.of(updateFields)) == 1, UPDATE_FAILURE);
+    return entity;
+  }
+
+  @Override
   public T updateSelective(T entity) {
     Assert.isTrue(baseMapper.updateByPrimaryKeySelective(entity) == 1, UPDATE_FAILURE);
     return entity;
@@ -250,6 +257,18 @@ public abstract class AbstractService<T, I extends Serializable, M extends BaseM
   @Override
   public T findOne(Example<T> example) {
     return baseMapper.selectOneByExample(example).orElse(null);
+  }
+
+  /**
+   * 根据 example 条件查询并返回第1个结果(当结果多于1个时不抛出异常)
+   *
+   * @param example 查询条件
+   * @return 实体
+   */
+  @Override
+  public T findFirst(Example<T> example) {
+    List<T> list = baseMapper.selectByExample(example);
+    return (list == null || list.isEmpty()) ? null : list.get(0);
   }
 
   /**

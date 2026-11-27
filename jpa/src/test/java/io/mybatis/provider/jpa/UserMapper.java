@@ -17,6 +17,8 @@
 package io.mybatis.provider.jpa;
 
 import io.mybatis.provider.Caching;
+import org.apache.ibatis.annotations.DeleteProvider;
+import org.apache.ibatis.annotations.InsertProvider;
 import org.apache.ibatis.annotations.Lang;
 import org.apache.ibatis.annotations.SelectProvider;
 
@@ -26,4 +28,11 @@ public interface UserMapper {
   @SelectProvider(type = BaseProvider.class, method = "getById")
   User getById(Long id);
 
+  @Lang(Caching.class)
+  @InsertProvider(type = BaseProvider.class, method = "insertSelective")
+  int insert(User user);
+
+  @Lang(Caching.class)
+  @DeleteProvider(type = BaseProvider.class, method = "deleteById")
+  int deleteById(User user);
 }
